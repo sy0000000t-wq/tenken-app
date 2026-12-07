@@ -217,6 +217,7 @@ textarea{resize:vertical;line-height:1.5}
     </div></div>
     <div class="card"><div class="chdr">アプリの更新</div><div class="cbdy">
       <div style="font-size:12px;margin-bottom:8px">いまのバージョン：<b id="appVer">-</b></div>
+      <div style="font-size:11px;color:var(--t3);margin-bottom:8px">この端末：<span id="devInfo">-</span></div>
       <div style="font-size:11px;color:var(--t3);margin-bottom:10px;line-height:1.6">
         改修しても画面が変わらないときは、古い状態が端末に残っています。下のボタンで最新版を取り直せます。<br>
         <b>物件・点検データは消えません</b>（消えるのは画面の部品だけです）。
@@ -274,7 +275,7 @@ textarea{resize:vertical;line-height:1.5}
 </div>
 
 <!-- ═══ 写真への手書きメモ ═══ -->
-<div id="drawOverlay" class="no-print" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:2000;flex-direction:column;align-items:center;justify-content:center;padding:10px;gap:8px">
+<div id="drawOverlay" class="no-print" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;inset:0;background:rgba(0,0,0,.85);z-index:2000;flex-direction:column;align-items:center;justify-content:center;padding:10px;gap:8px">
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center">
     <button id="dcRed" class="bsm" data-c="#e11d48" onclick="setDrawColor('#e11d48')" style="background:#e11d48;color:#fff;border-color:#e11d48">赤</button>
     <button id="dcBlue" class="bsm" data-c="#1d4ed8" onclick="setDrawColor('#1d4ed8')" style="background:#1d4ed8;color:#fff;border-color:#1d4ed8">青</button>
@@ -386,17 +387,37 @@ function loadStorage(){
   var tinp=document.getElementById('settingTechName'); if(tinp) tinp.value=techName;
   // バージョン表示（改修が届いているかの確認用）
   var ve=document.getElementById('appVer'); if(ve) ve.textContent=APP_VERSION;
+  var de=document.getElementById('devInfo'); if(de) de.textContent=deviceInfo();
+}
+
+// 不具合の相談用。どの端末・どのOS・どの開き方かが分かると原因を絞れる
+function deviceInfo(){
+  var ua=navigator.userAgent||'';
+  var os='不明';
+  var m=ua.match(/OS (\d+)[_.](\d+)/);           // iPad/iPhone
+  if(m) os='iOS/iPadOS '+m[1]+'.'+m[2];
+  else if(/Mac OS X (\d+)[_.](\d+)/.test(ua)){ var k=ua.match(/Mac OS X (\d+)[_.](\d+)/); os='Mac '+k[1]+'.'+k[2]; }
+  else if(/Windows/.test(ua)) os='Windows';
+  else if(/Android/.test(ua)) os='Android';
+  var kind=/iPad/.test(ua)?'iPad':(/iPhone/.test(ua)?'iPhone':(/Android/.test(ua)?'Android':'パソコン'));
+  if(kind==='パソコン' && /Mac/.test(ua) && navigator.maxTouchPoints>1) kind='iPad';  // iPadOSは「Mac」と名乗ることがある
+  var standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+  return kind+' / '+os+' / '+(standalone?'ホーム画面のアプリ':'ブラウザのタブ');
 }
 
 // ══════════════════════════════════════════
 // アプリの更新（キャッシュ削除）※点検データ・物件データは消さない
 // ══════════════════════════════════════════
-var APP_VERSION='V1.2';
+var APP_VERSION='V1.3';
 
 // 更新履歴。新しいものを先頭に足す。
 // 画面（設定 → 更新履歴）に出すので、開発の言葉ではなく
 // 使う人から見て何が変わったかを書く。
 var CHANGELOG=[
+  {version:'V1.3', date:'2026-12-07', changes:[
+    '古いiPadでも報告書のプレビューが出るようにしました',
+    '設定に「この端末」の表示を足しました（不具合の相談用）'
+  ]},
   {version:'V1.2', date:'2026-12-07', changes:[
     '数値を入れる欄で、はじめから数字キーボードが出るようにしました（電圧・電流・温度・kVAなど）',
     '気温だけは氷点下を打てるように今までどおりです'
@@ -440,7 +461,7 @@ function openDoc(title, html){
   var ov=document.getElementById('docOverlay');
   if(!ov){
     ov=document.createElement('div'); ov.id='docOverlay'; ov.className='no-print';
-    ov.style.cssText='position:fixed;inset:0;z-index:9998;background:var(--bg,#f0f2f5);'
+    ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;inset:0;z-index:9998;background:var(--bg,#f0f2f5);'
       +'display:flex;flex-direction:column';
     ov.innerHTML='<div style="background:var(--hd);color:#fff;padding:10px 12px;display:flex;'
       +'gap:8px;align-items:center;justify-content:space-between;flex-shrink:0">'
@@ -996,7 +1017,7 @@ function exportSitesToFile(){ exportAll(); }   // 共有シートで書き出す
 function askImportMode(lines, buttons, cb){
   var ov=document.createElement('div');
   ov.className='no-print';
-  ov.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);'
+  ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;inset:0;z-index:10000;background:rgba(15,23,42,.55);'
     +'display:flex;align-items:center;justify-content:center;padding:18px';
   var box=document.createElement('div');
   box.style.cssText='background:#fff;border-radius:12px;max-width:460px;width:100%;'
@@ -3586,7 +3607,7 @@ function showReportInline(html){
   var ov=document.getElementById('reportOverlay');
   if(!ov){
     ov=document.createElement('div'); ov.id='reportOverlay';
-    ov.style.cssText='position:fixed;inset:0;z-index:9999;background:#e8eaed;display:flex;flex-direction:column';
+    ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;inset:0;z-index:9999;background:#e8eaed;display:flex;flex-direction:column';
     ov.innerHTML='<div class="no-print" style="background:var(--hd);color:#fff;padding:10px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-shrink:0">'
       +'<button class="tbtn bk" onclick="closeReport()">← 点検に戻る</button>'
       +'<div style="font-size:13px;font-weight:700">報告書プレビュー</div>'
