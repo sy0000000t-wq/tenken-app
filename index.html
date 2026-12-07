@@ -391,12 +391,16 @@ function loadStorage(){
 // ══════════════════════════════════════════
 // アプリの更新（キャッシュ削除）※点検データ・物件データは消さない
 // ══════════════════════════════════════════
-var APP_VERSION='V1.1';
+var APP_VERSION='V1.2';
 
 // 更新履歴。新しいものを先頭に足す。
 // 画面（設定 → 更新履歴）に出すので、開発の言葉ではなく
 // 使う人から見て何が変わったかを書く。
 var CHANGELOG=[
+  {version:'V1.2', date:'2026-12-07', changes:[
+    '数値を入れる欄で、はじめから数字キーボードが出るようにしました（電圧・電流・温度・kVAなど）',
+    '気温だけは氷点下を打てるように今までどおりです'
+  ]},
   {version:'V1.1', date:'2026-12-07', changes:[
     'iPadで「PDF」を押しても報告書が出ないことがあったのを直しました（報告書はいつもアプリの中に表示します）',
     '変台を登録していない物件でも報告書を作れるようにしました',
@@ -1233,8 +1237,8 @@ function renderEditScreen(site){
   w.innerHTML+='<div class="card"><div class="chdr">物件基本情報</div><div class="cbdy">'
     +'<div class="f"><label>物件名</label><input type="text" id="eName" value="'+esc(site.name||'')+'" placeholder="例：〇〇工業㈱ 第1工場"></div>'
     +'<div class="f2">'
-    +'<div class="f"><label>契約電力 <span style="font-weight:400;color:var(--t3)">kW（半固定）</span></label><input type="number" id="eContractKw" value="'+(site.contractKw||'')+'"></div>'
-    +'<div class="f"><label>取引計器 倍率</label><input type="number" id="eMult" value="'+(site.mult||1)+'"></div>'
+    +'<div class="f"><label>契約電力 <span style="font-weight:400;color:var(--t3)">kW（半固定）</span></label><input type="number" inputmode="decimal" id="eContractKw" value="'+(site.contractKw||'')+'"></div>'
+    +'<div class="f"><label>取引計器 倍率</label><input type="number" inputmode="decimal" id="eMult" value="'+(site.mult||1)+'"></div>'
     +'<div class="f"><label>発電装置</label><select id="eGenset"><option value="0"'+(site.hasGenset?'':' selected')+'>なし</option><option value="1"'+(site.hasGenset?' selected':'')+'>あり</option></select></div>'
     +'<div class="f"><label>お客様確認サイン欄</label><select id="eSign"><option value="1"'+(site.hasSign!==false?' selected':'')+'>表示する</option><option value="0"'+(site.hasSign===false?' selected':'')+'>表示しない</option></select></div>'
     +'</div></div></div>';
@@ -1385,9 +1389,9 @@ function renderTrRow(t,swList){
     +'</select></div>'
     +'<div><label style="'+lb+'">台数</label><select style="'+inp+'">'+uSel+'</select></div>'
     +'<div><label style="'+lb+'">結線</label><select style="'+inp+'" onchange="toggleVV(this)">'+wSel+'</select></div>'
-    +'<div><label style="'+lb+'" class="kva1-lb">'+(t.wiring==='V-V'?'kVA（電灯側）':'kVA／台')+'</label><input type="number" value="'+(t.kva||'')+'" placeholder="30" style="'+inp+'"></div>'
-    +'<div class="kva2-box" style="'+(t.wiring==='V-V'?'':'display:none')+'"><label style="'+lb+'">kVA（動力側）</label><input type="number" class="kva2-in" value="'+(t.kva2||'')+'" placeholder="30" style="'+inp+'"></div>'
-    +'<div><label style="'+lb+'">定格電圧 V</label><input type="number" value="'+(t.voltage||'')+'" placeholder="210" style="'+inp+'"></div>'
+    +'<div><label style="'+lb+'" class="kva1-lb">'+(t.wiring==='V-V'?'kVA（電灯側）':'kVA／台')+'</label><input type="number" inputmode="decimal" value="'+(t.kva||'')+'" placeholder="30" style="'+inp+'"></div>'
+    +'<div class="kva2-box" style="'+(t.wiring==='V-V'?'':'display:none')+'"><label style="'+lb+'">kVA（動力側）</label><input type="number" inputmode="decimal" class="kva2-in" value="'+(t.kva2||'')+'" placeholder="30" style="'+inp+'"></div>'
+    +'<div><label style="'+lb+'">定格電圧 V</label><input type="number" inputmode="decimal" value="'+(t.voltage||'')+'" placeholder="210" style="'+inp+'"></div>'
     +'<div><label style="'+lb+'">開閉器</label><select class="sw-sel" style="'+inp+'">'+swOptionsHtml(swList||[],t.swId||'')+'</select></div>'
     +'</div>'
     +'<div class="vv-note" style="font-size:10px;color:var(--wn);margin-top:6px;'+(t.wiring==='V-V'?'':'display:none')+'">※V-V（灯動共用）：電灯用・動力用が異容量の場合は両方入力してください（同容量なら動力側は空欄でOK）</div>'
@@ -1410,7 +1414,7 @@ function renderCapRow(c,swList){
     +'<button class="bsm rd no-print" style="padding:8px 10px" onclick="this.closest(\'[data-capid]\').remove()">削除</button>'
     +'</div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'
-    +'<div><label style="'+lb+'">kvar</label><input type="number" value="'+(c.kvar||'')+'" placeholder="50" style="'+inp+'"></div>'
+    +'<div><label style="'+lb+'">kvar</label><input type="number" inputmode="decimal" value="'+(c.kvar||'')+'" placeholder="50" style="'+inp+'"></div>'
     +'<div><label style="'+lb+'">リアクトル</label><select style="'+inp+'"><option value="1"'+(c.hasSR?' selected':'')+'>SR有</option><option value="0"'+(c.hasSR?'':' selected')+'>SR無</option></select></div>'
     +'<div style="grid-column:1/-1"><label style="'+lb+'">開閉器</label><select class="sw-sel" style="'+inp+'">'+swOptionsHtml(swList||[],c.swId||'')+'</select></div>'
     +'</div></div>';
@@ -1424,7 +1428,7 @@ function renderMotRow(m,swList){
     +'<button class="bsm rd no-print" style="padding:8px 10px" onclick="this.closest(\'[data-motid]\').remove()">削除</button>'
     +'</div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'
-    +'<div><label style="'+lb+'">容量</label><input type="number" value="'+(m.isKva?m.kva:m.kw||'')+'" placeholder="100" style="'+inp+'"></div>'
+    +'<div><label style="'+lb+'">容量</label><input type="number" inputmode="decimal" value="'+(m.isKva?m.kva:m.kw||'')+'" placeholder="100" style="'+inp+'"></div>'
     +'<div><label style="'+lb+'">単位</label><select style="'+inp+'"><option value="kw"'+(!m.isKva?' selected':'')+'>kW</option><option value="kva"'+(m.isKva?' selected':'')+'>kVA</option></select></div>'
     +'<div style="grid-column:1/-1"><label style="'+lb+'">開閉器</label><select class="sw-sel" style="'+inp+'">'+swOptionsHtml(swList||[],m.swId||'')+'</select></div>'
     +'</div></div>';
@@ -1438,7 +1442,7 @@ function renderLvRow(l,swList){
     +'<button class="bsm rd no-print" style="padding:8px 10px" onclick="this.closest(\'[data-lvid]\').remove()">削除</button>'
     +'</div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'
-    +'<div><label style="'+lb+'">定格 A</label><input type="number" value="'+(l.ratedA||'')+'" placeholder="300" style="'+inp+'"></div>'
+    +'<div><label style="'+lb+'">定格 A</label><input type="number" inputmode="decimal" value="'+(l.ratedA||'')+'" placeholder="300" style="'+inp+'"></div>'
     +'<div><label style="'+lb+'">開閉器</label><select class="sw-sel" style="'+inp+'">'+swOptionsHtml(swList||[],l.swId||'')+'</select></div>'
     +'</div></div>';
 }
@@ -1450,7 +1454,7 @@ function renderPcsRow(p){
     +'<input type="text" value="'+esc(p.name||'')+'" placeholder="例：パワーコンディショナー①" style="'+inp+'"></div>'
     +'<button class="bsm rd no-print" style="padding:8px 10px" onclick="this.closest(\'[data-pcsid]\').remove()">削除</button>'
     +'</div>'
-    +'<div><label style="'+lb+'">定格 kW</label><input type="number" value="'+(p.kw||'')+'" placeholder="40" style="'+inp+'"></div>'
+    +'<div><label style="'+lb+'">定格 kW</label><input type="number" inputmode="decimal" value="'+(p.kw||'')+'" placeholder="40" style="'+inp+'"></div>'
     +'</div>';
 }
 function addPcsRow(){
@@ -1909,18 +1913,18 @@ function hMeter(site){
   return '<div class="card"><div class="chdr">取引計器・電力量</div><div class="cbdy">'
   +'<div class="f"><label>契約電力 <span class="u">kW</span></label>'
   +'<div class="atag">● 設備登録から引き継ぎ（変更可）</div>'
-  +'<input type="number" id="contractKw" value="'+(site.contractKw||'')+'"></div>'
-  +'<div class="f"><label>現在電力　検針値</label><input type="number" id="currentKwRaw" step="0.001" oninput="calcMeter()"></div>'
+  +'<input type="number" inputmode="decimal" id="contractKw" value="'+(site.contractKw||'')+'"></div>'
+  +'<div class="f"><label>現在電力　検針値</label><input type="number" inputmode="decimal" id="currentKwRaw" step="0.001" oninput="calcMeter()"></div>'
   +'<div class="f"><label>現在電力 <span class="u">kW</span></label><div class="atag">● 自動計算（検針値×倍率）</div><div class="cv neu" id="currentKwCalc">－</div></div>'
-  +'<div class="f"><label>最大電力　検針値</label><input type="number" id="maxKwRaw" step="0.001" oninput="calcMeter()"></div>'
+  +'<div class="f"><label>最大電力　検針値</label><input type="number" inputmode="decimal" id="maxKwRaw" step="0.001" oninput="calcMeter()"></div>'
   +'<div class="f"><label>最大電力 <span class="u">kW</span></label><div class="atag">● 自動計算（検針値×倍率）</div><div class="cv neu" id="maxKwCalc">－</div></div>'
-  +'<div class="f"><label>倍率</label><input type="number" id="mult" value="'+mult+'" oninput="calcMeter()"></div>'
-  +'<div class="f"><label>力率 <span class="u">%</span></label><input type="number" id="mPf"></div>'
+  +'<div class="f"><label>倍率</label><input type="number" inputmode="decimal" id="mult" value="'+mult+'" oninput="calcMeter()"></div>'
+  +'<div class="f"><label>力率 <span class="u">%</span></label><input type="number" inputmode="decimal" id="mPf"></div>'
   +'<hr class="dv">'
   +'<div class="f"><label>検針月日（今）</label><input type="date" id="mNowDt" oninput="calcMeter()"></div>'
-  +'<div class="f"><label>指示値（今）</label><input type="number" id="mNowV" step="0.001" oninput="calcMeter()"></div>'
+  +'<div class="f"><label>指示値（今）</label><input type="number" inputmode="decimal" id="mNowV" step="0.001" oninput="calcMeter()"></div>'
   +'<div class="f"><label>検針月日（前）<span class="u" style="color:var(--ok)">　前回から引き継ぎ</span></label><input type="date" id="mPrevDt" oninput="calcMeter()"></div>'
-  +'<div class="f"><label>指示値（前）<span class="u" style="color:var(--ok)">　前回から引き継ぎ</span></label><input type="number" id="mPrevV" step="0.001" oninput="calcMeter()"></div>'
+  +'<div class="f"><label>指示値（前）<span class="u" style="color:var(--ok)">　前回から引き継ぎ</span></label><input type="number" inputmode="decimal" id="mPrevV" step="0.001" oninput="calcMeter()"></div>'
   +'<hr class="dv">'
   +'<div class="f"><label>差分</label><div class="atag">● 自動計算</div><div class="cv neu" id="mDiff">－</div></div>'
   +'<div class="f"><label>電力量 <span class="u">kWh/月</span></label><div class="atag">● 自動計算</div><div class="cv neu" id="mKwh">－</div></div>'
@@ -1945,15 +1949,15 @@ function hDai(dai){
     h+='<div class="slb recv">受電電圧・電流（低圧側のみ確認のため未測定）</div>';
   }
   if(dai.hasGR!==false){
-    h+='<div class="f"><label>GR電源 前回 <span class="u">mA</span><span class="u" style="color:var(--ok)">　前回から引き継ぎ</span></label><input type="number" id="'+dai.id+'_gr_prev"></div>';
-    h+='<div class="f"><label>GR電源 今回 <span class="u">mA</span></label><input type="number" id="'+dai.id+'_gr_now"></div>';
+    h+='<div class="f"><label>GR電源 前回 <span class="u">mA</span><span class="u" style="color:var(--ok)">　前回から引き継ぎ</span></label><input type="number" inputmode="decimal" id="'+dai.id+'_gr_prev"></div>';
+    h+='<div class="f"><label>GR電源 今回 <span class="u">mA</span></label><input type="number" inputmode="decimal" id="'+dai.id+'_gr_now"></div>';
   }
-  h+='<div class="f"><label>受電電力 <span class="u">kW</span></label><input type="number" id="'+dai.id+'_recv_kw"></div>';
+  h+='<div class="f"><label>受電電力 <span class="u">kW</span></label><input type="number" inputmode="decimal" id="'+dai.id+'_recv_kw"></div>';
   h+=badChk(dai.id+'_recv_kw_bad','電力計');
-  h+='<div class="f"><label>力率 <span class="u">%</span></label><input type="number" id="'+dai.id+'_pf"></div>';
+  h+='<div class="f"><label>力率 <span class="u">%</span></label><input type="number" inputmode="decimal" id="'+dai.id+'_pf"></div>';
   h+=badChk(dai.id+'_pf_bad','力率計');
   if(!dai.recvSwId){
-    h+='<div class="f"><label>受電 開閉器（LBS/PC等）温度 <span class="u">℃</span></label><input type="number" id="'+dai.id+'_lbs_recv"></div>';
+    h+='<div class="f"><label>受電 開閉器（LBS/PC等）温度 <span class="u">℃</span></label><input type="number" inputmode="decimal" id="'+dai.id+'_lbs_recv"></div>';
   }
   // 送り
   if(dai.sends&&dai.sends.length){
@@ -2001,7 +2005,7 @@ function hDai(dai){
         h+='<div class="f"><label>変圧器負荷率</label><div class="atag">● 自動計算</div><div class="cv neu" id="'+tr.id+'_load">－</div></div>';
       }
       h+='<div class="f"><label>漏洩電流 <span class="u">mA</span></label>'
-        +'<input type="number" id="'+tr.id+'_leak" step="0.1" data-leak="'+tr.id+'">'
+        +'<input type="number" inputmode="decimal" id="'+tr.id+'_leak" step="0.1" data-leak="'+tr.id+'">'
         +'<div id="'+tr.id+'_leakbox"></div></div>'
         +'</div>';
     });
@@ -2023,7 +2027,7 @@ function hDai(dai){
       h+=f3V(m.id+'_v','')+badChk(m.id+'_v_bad','電圧計');
       h+=f3I(m.id+'_i','')+badChk(m.id+'_i_bad','電流計');
       h+='<div class="f"><label>漏洩電流 <span class="u">mA</span></label>'
-        +'<input type="number" id="'+m.id+'_leak" step="0.1" data-leak="'+m.id+'">'
+        +'<input type="number" inputmode="decimal" id="'+m.id+'_leak" step="0.1" data-leak="'+m.id+'">'
         +'<div id="'+m.id+'_leakbox"></div></div></div>';
     });
   }
@@ -2032,7 +2036,7 @@ function hDai(dai){
     h+='<hr class="dv"><div class="slb temp" style="color:#0369a1;background:#eff6ff;border-color:#bfdbfe">低圧機器 ― 負荷電流</div>';
     dai.lvEqs.forEach(function(lv){
       h+='<div class="eq-block"><div class="eq-name">'+esc(lv.name)+'<span class="eq-sub">　定格'+lv.ratedA+'A</span></div>';
-      h+='<div class="f"><label>負荷電流（ピーク／Max） <span class="u">A　※「300～350」のように範囲でも入力可</span></label><input type="text" autocomplete="off" placeholder="例：300 または 300～350" id="'+lv.id+'_ipeak"></div>'
+      h+='<div class="f"><label>負荷電流（ピーク／Max） <span class="u">A　※「300～350」のように範囲でも入力可</span></label><input type="text" inputmode="decimal" autocomplete="off" placeholder="例：300 または 300～350" id="'+lv.id+'_ipeak"></div>'
         +badChk(lv.id+'_ipeak_bad','電流計')
         +'</div>';
     });
@@ -2045,38 +2049,38 @@ function hDai(dai){
   [].concat(dai.trs||[],dai.caps||[],dai.lvEqs||[]).forEach(function(eq){ if(eq.swId) swUsed[eq.swId]=true; });
   (dai.switches||[]).forEach(function(sw){
     if(!swUsed[sw.id]) return;
-    h+='<div class="f"><label>'+esc(sw.name)+'（共通） <span class="u">℃</span></label><input type="number" id="'+sw.id+'_swtemp"></div>';
+    h+='<div class="f"><label>'+esc(sw.name)+'（共通） <span class="u">℃</span></label><input type="number" inputmode="decimal" id="'+sw.id+'_swtemp"></div>';
   });
-  (dai.trs||[]).forEach(function(tr){ if(!tr.swId) h+='<div class="f"><label>'+esc(tr.name)+' <span class="u">℃</span></label><input type="number" id="'+tr.id+'_lbs"></div>'; });
-  (dai.caps||[]).forEach(function(cap){ if(!cap.swId) h+='<div class="f"><label>'+esc(cap.name)+' <span class="u">℃</span></label><input type="number" id="'+cap.id+'_lbs"></div>'; });
-  (dai.lvEqs||[]).forEach(function(lv){ if(!lv.swId) h+='<div class="f"><label>'+esc(lv.name)+' <span class="u">℃</span></label><input type="number" id="'+lv.id+'_lbs"></div>'; });
+  (dai.trs||[]).forEach(function(tr){ if(!tr.swId) h+='<div class="f"><label>'+esc(tr.name)+' <span class="u">℃</span></label><input type="number" inputmode="decimal" id="'+tr.id+'_lbs"></div>'; });
+  (dai.caps||[]).forEach(function(cap){ if(!cap.swId) h+='<div class="f"><label>'+esc(cap.name)+' <span class="u">℃</span></label><input type="number" inputmode="decimal" id="'+cap.id+'_lbs"></div>'; });
+  (dai.lvEqs||[]).forEach(function(lv){ if(!lv.swId) h+='<div class="f"><label>'+esc(lv.name)+' <span class="u">℃</span></label><input type="number" inputmode="decimal" id="'+lv.id+'_lbs"></div>'; });
   h+='</div>';
   if(dai.trs&&dai.trs.length){
     h+='<div class="temp-block"><div class="temp-nm">機器温度（Tr） ― 変圧器本体</div>';
     dai.trs.forEach(function(tr){
       if(trIsShared(normalizeTr(tr))){
         // V-V（灯動共用）は電灯用Tr・動力用Trの2台なので温度も別々に測定
-        h+='<div class="f"><label>'+esc(tr.name)+'（電灯側） <span class="u">℃</span></label><input type="number" id="'+tr.id+'_trt"></div>';
-        h+='<div class="f"><label>'+esc(tr.name)+'（動力側） <span class="u">℃</span></label><input type="number" id="'+tr.id+'_trt2"></div>';
+        h+='<div class="f"><label>'+esc(tr.name)+'（電灯側） <span class="u">℃</span></label><input type="number" inputmode="decimal" id="'+tr.id+'_trt"></div>';
+        h+='<div class="f"><label>'+esc(tr.name)+'（動力側） <span class="u">℃</span></label><input type="number" inputmode="decimal" id="'+tr.id+'_trt2"></div>';
       } else {
-        h+='<div class="f"><label>'+esc(tr.name)+' <span class="u">℃</span></label><input type="number" id="'+tr.id+'_trt"></div>';
+        h+='<div class="f"><label>'+esc(tr.name)+' <span class="u">℃</span></label><input type="number" inputmode="decimal" id="'+tr.id+'_trt"></div>';
       }
     });
     h+='</div>';
   }
   if(dai.caps&&dai.caps.some(function(c){return c.hasSR;})){
     h+='<div class="temp-block"><div class="temp-nm">機器温度（SR） ― リアクトル</div>';
-    dai.caps.filter(function(c){return c.hasSR;}).forEach(function(cap){h+='<div class="f"><label>'+esc(cap.name)+' SR <span class="u">℃</span></label><input type="number" id="'+cap.id+'_sr_t"></div>';});
+    dai.caps.filter(function(c){return c.hasSR;}).forEach(function(cap){h+='<div class="f"><label>'+esc(cap.name)+' SR <span class="u">℃</span></label><input type="number" inputmode="decimal" id="'+cap.id+'_sr_t"></div>';});
     h+='</div>';
   }
   if(dai.caps&&dai.caps.length){
     h+='<div class="temp-block"><div class="temp-nm">機器温度（SC） ― コンデンサ本体</div>';
-    dai.caps.forEach(function(cap){h+='<div class="f"><label>'+esc(cap.name)+' SC <span class="u">℃</span></label><input type="number" id="'+cap.id+'_sc_t"></div>';});
+    dai.caps.forEach(function(cap){h+='<div class="f"><label>'+esc(cap.name)+' SC <span class="u">℃</span></label><input type="number" inputmode="decimal" id="'+cap.id+'_sc_t"></div>';});
     h+='</div>';
   }
   if(dai.motors&&dai.motors.length){
     h+='<div class="temp-block"><div class="temp-nm">機器温度（高圧モーター）</div>';
-    dai.motors.forEach(function(m){h+='<div class="f"><label>'+esc(m.name)+' <span class="u">℃</span></label><input type="number" id="'+m.id+'_trt"></div>';});
+    dai.motors.forEach(function(m){h+='<div class="f"><label>'+esc(m.name)+' <span class="u">℃</span></label><input type="number" inputmode="decimal" id="'+m.id+'_trt"></div>';});
     h+='</div>';
   }
   h+='</div></div>';
@@ -2087,7 +2091,7 @@ function f3V(prefix,oc){
   var h='',pairs=[['R-S','vrs'],['S-T','vst'],['T-R','vtr']];
   pairs.forEach(function(p){
     h+='<div class="f"><label>電圧 '+p[0]+' <span class="u">V　※指針のフレは「6550～6650」のように範囲でも入力可</span></label>'
-      +'<input type="text" autocomplete="off" placeholder="例：6600 または 6550～6650" id="'+prefix+'_'+p[1]+'"'+(oc?' oninput="'+oc+'"':'')+'></div>';
+      +'<input type="text" inputmode="decimal" autocomplete="off" placeholder="例：6600 または 6550～6650" id="'+prefix+'_'+p[1]+'"'+(oc?' oninput="'+oc+'"':'')+'></div>';
   });
   return h;
 }
@@ -2095,7 +2099,7 @@ function f3I(prefix,oc){
   var h='';
   ['R','S','T'].forEach(function(lb){
     h+='<div class="f"><label>電流 '+lb+' <span class="u">A　※指針のフレは「300～350」のように範囲でも入力可</span></label>'
-      +'<input type="text" autocomplete="off" placeholder="例：300 または 300～350" id="'+prefix+'_'+lb.toLowerCase()+'"'+(oc?' oninput="'+oc+'"':'')+'></div>';
+      +'<input type="text" inputmode="decimal" autocomplete="off" placeholder="例：300 または 300～350" id="'+prefix+'_'+lb.toLowerCase()+'"'+(oc?' oninput="'+oc+'"':'')+'></div>';
   });
   return h;
 }
@@ -2147,25 +2151,25 @@ function hSolar(site){
   (site.pcs||[]).forEach(function(p,pi){
     h+=(pi>0?'<hr class="dv">':'')+'<div class="slb" style="color:#b45309;background:#fffbeb;border:1px solid #fcd34d">'+esc(p.name)+(p.kw?'　'+p.kw+'kW':'')+'</div>';
     h+='<div class="eq-block"><div class="eq-name">直流（入力）</div>'
-      +'<div class="f"><label>電圧 <span class="u">V　※範囲入力可</span></label><input type="text" autocomplete="off" placeholder="例：440 または 430～450" id="'+p.id+'_dcv"></div>'
-      +'<div class="f"><label>電流 <span class="u">A　※範囲入力可</span></label><input type="text" autocomplete="off" placeholder="例：9.4 または 9～10" id="'+p.id+'_dca"></div>'
-      +'<div class="f"><label>電力 <span class="u">kW</span></label><input type="number" id="'+p.id+'_dckw" step="0.1"></div>'
+      +'<div class="f"><label>電圧 <span class="u">V　※範囲入力可</span></label><input type="text" inputmode="decimal" autocomplete="off" placeholder="例：440 または 430～450" id="'+p.id+'_dcv"></div>'
+      +'<div class="f"><label>電流 <span class="u">A　※範囲入力可</span></label><input type="text" inputmode="decimal" autocomplete="off" placeholder="例：9.4 または 9～10" id="'+p.id+'_dca"></div>'
+      +'<div class="f"><label>電力 <span class="u">kW</span></label><input type="number" inputmode="decimal" id="'+p.id+'_dckw" step="0.1"></div>'
       +'</div>';
     h+='<div class="eq-block"><div class="eq-name">交流（出力）</div>'
       +f3V(p.id+'_acv','')
       +f3I(p.id+'_aci','')
-      +'<div class="f"><label>電力 <span class="u">kW</span></label><input type="number" id="'+p.id+'_ackw" step="0.1"></div>'
-      +'<div class="f"><label>運転時間 <span class="u">h</span></label><input type="number" id="'+p.id+'_run"></div>'
-      +'<div class="f"><label>発電量累計 <span class="u">kWh</span></label><input type="number" id="'+p.id+'_tot" step="0.1"></div>'
+      +'<div class="f"><label>電力 <span class="u">kW</span></label><input type="number" inputmode="decimal" id="'+p.id+'_ackw" step="0.1"></div>'
+      +'<div class="f"><label>運転時間 <span class="u">h</span></label><input type="number" inputmode="decimal" id="'+p.id+'_run"></div>'
+      +'<div class="f"><label>発電量累計 <span class="u">kWh</span></label><input type="number" inputmode="decimal" id="'+p.id+'_tot" step="0.1"></div>'
       +'</div>';
   });
   // 売電メーター
   h+='<hr class="dv"><div class="slb temp">売電（取引計器）</div>';
   h+='<div class="f"><label>検針月日（今）</label><input type="date" id="solarSellNowDt"></div>';
-  h+='<div class="f"><label>指示値（今）</label><input type="number" id="solarSellNowV" step="0.001" oninput="calcSolarSell()"></div>';
+  h+='<div class="f"><label>指示値（今）</label><input type="number" inputmode="decimal" id="solarSellNowV" step="0.001" oninput="calcSolarSell()"></div>';
   h+='<div class="f"><label>検針月日（前）</label><input type="date" id="solarSellPrevDt"></div>';
-  h+='<div class="f"><label>指示値（前）</label><input type="number" id="solarSellPrevV" step="0.001" oninput="calcSolarSell()"></div>';
-  h+='<div class="f"><label>倍率</label><input type="number" id="solarSellMult" value="1" oninput="calcSolarSell()"></div>';
+  h+='<div class="f"><label>指示値（前）</label><input type="number" inputmode="decimal" id="solarSellPrevV" step="0.001" oninput="calcSolarSell()"></div>';
+  h+='<div class="f"><label>倍率</label><input type="number" inputmode="decimal" id="solarSellMult" value="1" oninput="calcSolarSell()"></div>';
   h+='<div class="f"><label>売電量 <span class="u">kWh</span></label><div class="atag">● 自動計算（差分×倍率）</div><div class="cv neu" id="solarSellKwh">－</div></div>';
   h+='</div></div>';
   return h;
@@ -2452,19 +2456,19 @@ function hGenset(){return '<div class="card"><div class="chdr">非常用発電�
   +'<div class="f"><label>自動/手動切替確認</label><select id="genMode"><option>確認済</option><option>未確認</option></select></div>'
   +'<div class="f"><label>復帰確認</label><select id="genRestore"><option>確認済</option><option>未確認</option></select></div>'
   +'<hr class="dv">'
-  +'<div class="f"><label>電圧確立時間 <span class="u">秒</span></label><input type="number" id="genVt"></div>'
-  +'<div class="f"><label>電圧AC <span class="u">V</span></label><input type="number" id="genVac"></div>'
-  +'<div class="f"><label>負荷電流 <span class="u">A</span></label><input type="number" id="genCur"></div>'
-  +'<div class="f"><label>周波数 <span class="u">Hz</span></label><input type="number" id="genHz"></div>'
-  +'<div class="f"><label>回転数 <span class="u">min</span></label><input type="number" id="genRpm"></div>'
-  +'<div class="f"><label>潤滑油圧力 <span class="u">Mpa</span></label><input type="number" id="genOilP" step="0.1"></div>'
-  +'<div class="f"><label>潤滑油温 <span class="u">℃</span></label><input type="number" id="genOilT"></div>'
-  +'<div class="f"><label>燃料容量 <span class="u">L</span></label><input type="number" id="genFuelCap"></div>'
-  +'<div class="f"><label>燃料残量 <span class="u">%</span></label><input type="number" id="genFuelPct"></div>'
-  +'<div class="f"><label>冷却水温 <span class="u">℃</span></label><input type="number" id="genCool"></div>'
+  +'<div class="f"><label>電圧確立時間 <span class="u">秒</span></label><input type="number" inputmode="decimal" id="genVt"></div>'
+  +'<div class="f"><label>電圧AC <span class="u">V</span></label><input type="number" inputmode="decimal" id="genVac"></div>'
+  +'<div class="f"><label>負荷電流 <span class="u">A</span></label><input type="number" inputmode="decimal" id="genCur"></div>'
+  +'<div class="f"><label>周波数 <span class="u">Hz</span></label><input type="number" inputmode="decimal" id="genHz"></div>'
+  +'<div class="f"><label>回転数 <span class="u">min</span></label><input type="number" inputmode="decimal" id="genRpm"></div>'
+  +'<div class="f"><label>潤滑油圧力 <span class="u">Mpa</span></label><input type="number" inputmode="decimal" id="genOilP" step="0.1"></div>'
+  +'<div class="f"><label>潤滑油温 <span class="u">℃</span></label><input type="number" inputmode="decimal" id="genOilT"></div>'
+  +'<div class="f"><label>燃料容量 <span class="u">L</span></label><input type="number" inputmode="decimal" id="genFuelCap"></div>'
+  +'<div class="f"><label>燃料残量 <span class="u">%</span></label><input type="number" inputmode="decimal" id="genFuelPct"></div>'
+  +'<div class="f"><label>冷却水温 <span class="u">℃</span></label><input type="number" inputmode="decimal" id="genCool"></div>'
   +'<hr class="dv">'
-  +'<div class="f"><label>蓄電池電圧DC <span class="u">V</span></label><input type="number" id="batV" step="0.1"></div>'
-  +'<div class="f"><label>充電電流 <span class="u">A</span></label><input type="number" id="batI"></div>'
+  +'<div class="f"><label>蓄電池電圧DC <span class="u">V</span></label><input type="number" inputmode="decimal" id="batV" step="0.1"></div>'
+  +'<div class="f"><label>充電電流 <span class="u">A</span></label><input type="number" inputmode="decimal" id="batI"></div>'
   +'<div class="f"><label>蓄電池液量</label><select id="batLv"><option>正常</option><option>要補充</option><option>－</option></select></div>'
   +'</div></div>';}
 
