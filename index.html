@@ -410,12 +410,16 @@ function deviceInfo(){
 // ══════════════════════════════════════════
 // アプリの更新（キャッシュ削除）※点検データ・物件データは消さない
 // ══════════════════════════════════════════
-var APP_VERSION='V1.7';
+var APP_VERSION='V1.8';
 
 // 更新履歴。新しいものを先頭に足す。
 // 画面（設定 → 更新履歴）に出すので、開発の言葉ではなく
 // 使う人から見て何が変わったかを書く。
 var CHANGELOG=[
+  {version:'V1.8', date:'2026-12-08', changes:[
+    '効かなかった「🖨 印刷」ボタンを外しました。「📄 PDFを保存」だけになります',
+    '（PDFを保存したあとの共有メニューからプリントもできます）'
+  ]},
   {version:'V1.7', date:'2026-12-08', changes:[
     'アプリ自身でPDFを作る「📄 PDFを保存」を足しました（iPadの印刷画面を通りません）',
     'PDFにURLや日付が勝手に入らなくなりました',
@@ -3638,10 +3642,8 @@ function printReportCore(){
     +'</div></div>'
     // 画面が狭いときは用紙全体が見えるように自動で縮小（印刷には影響しない）
     // 写真がそろう前に印刷すると写真が抜けるため、読み込み完了を待ってから印刷する
-    // プレビュー（iframe）の中から押されたときは、外側のページに印刷を任せる。
-    // iPadは枠の中からの window.print() を無視するため、ここで分岐しないと何も起きない。
+    // このボタンはPCで別タブに開いたときだけ使う（iPad・iPhoneのプレビューでは消している）
     +'<script>function doPrint(){'
-    +'try{if(window.parent&&window.parent!==window&&window.parent.printReportFrame){window.parent.printReportFrame("報告書の中のボタン");return;}}catch(e){}'
     +'var im=[].slice.call(document.images).filter(function(i){return !i.complete||!i.naturalWidth;});'
     +'if(!im.length){window.print();return;}var n=im.length,done=false;'
     +'var go=function(){if(!done){done=true;setTimeout(function(){window.print();},150);}};'
@@ -3695,10 +3697,8 @@ function showReportInline(html){
     ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;inset:0;z-index:9999;background:#e8eaed;display:flex;flex-direction:column';
     ov.innerHTML='<div class="no-print" style="background:var(--hd);color:#fff;padding:10px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-shrink:0">'
       +'<button class="tbtn bk" onclick="closeReport()">← 点検に戻る</button>'
-      +'<div style="display:flex;gap:8px">'
-      +'<button class="tbtn bk" onclick="printReportFrame()">🖨 印刷</button>'
       +'<button class="tbtn pdf" onclick="savePdfFile()">📄 PDFを保存</button>'
-      +'</div></div>'
+      +'</div>'
       +'<iframe id="reportFrame" style="flex:1;width:100%;border:none;background:#e8eaed"></iframe>';
     document.body.appendChild(ov);
   }
@@ -3952,95 +3952,6 @@ function savePdfFile(){
   });
 }
 
-function printReportFrame(from){
-  diagAdd('--- 印刷ボタン '+new Date().toLocaleTimeString()+(from?'（'+from+'）':'（上のボタン）')+' ---');
-  var fr=document.getElementById('reportFrame');
-  if(!fr||!fr.contentWindow){
-    diagAdd('プレビューの枠が見つからない');
-    showBanner('プレビューが見つかりません。「← 点検に戻る」で戻ってから、もう一度PDFを開いてください。');
-    return;
-  }
-  // 写真の読み込みが終わる前に印刷すると写真が抜けるため、全部そろってから印刷する
-  var d=fr.contentWindow.document;
-  var imgs=Array.prototype.slice.call(d.images||[]);
-  var pending=imgs.filter(function(im){ return !im.complete||!im.naturalWidth; });
-  diagAdd('写真 '+imgs.length+'枚／読み込み待ち '+pending.length+'枚');
-  // ページ名はプレビューを開いた時点で報告書のファイル名に変えてある（showReportInline）
-  var go=function(){
-    // iPadでは枠（iframe）に印刷を頼んでも何も起きないため、
-    // 報告書をこのページ自体に写してから印刷する。
-    if(isIPadDevice()){ printViaTopDocument(d); return; }
-    diagAdd('枠に印刷を依頼する');
-    try{ fr.contentWindow.focus(); fr.contentWindow.print(); diagAdd('依頼した'); }
-    catch(e){ diagAdd('依頼で失敗：'+e.message); showBanner('印刷を開始できませんでした：'+e.message); }
-  };
-  if(!pending.length){ go(); return; }
-  var left=pending.length, done=false;
-  var fire=function(){ if(--left<=0&&!done){ done=true; setTimeout(go,150); } };
-  pending.forEach(function(im){ im.addEventListener('load',fire); im.addEventListener('error',fire); });
-  // 念のため、読み込みが終わらなくても3秒後には印刷する
-  setTimeout(function(){ if(!done){ done=true; go(); } },3000);
-}
-
-// 報告書をこのページの中に写してから、ページ全体を印刷する。
-// iPadは枠の中身だけを印刷することができないため。
-// 画面には出さず（画面外に置く）、印刷のときだけ本文と入れ替わるようにする。
-function printViaTopDocument(d){
-  diagAdd('このページに写してから印刷する');
-  try{
-    clearPrintRoot();
-    var css='';
-    Array.prototype.forEach.call(d.querySelectorAll('style'),function(st){ css+=st.innerHTML||st.textContent||''; });
-    diagAdd('報告書の見た目の指定：'+css.length+'文字');
-
-    var root=document.createElement('div');
-    root.id='printRoot';
-    root.className='no-print-hide';
-    root.style.cssText='position:absolute;left:-10000px;top:0;width:794px';
-    Array.prototype.forEach.call(d.body.children,function(ch){
-      if(ch.tagName==='SCRIPT') return;
-      if(ch.id==='pdfPages') return;   // PDF作成用に組み直したページは紙に出さない
-      root.appendChild(document.importNode(ch,true));
-    });
-    Array.prototype.forEach.call(root.querySelectorAll('script'),function(x){ x.parentNode.removeChild(x); });
-    // プレビュー用の「印刷 / PDF保存」ボタンは紙に出さない
-    Array.prototype.forEach.call(root.querySelectorAll('.print-btn'),function(x){ x.parentNode.removeChild(x); });
-    // プレビュー用の縮小が残っていると印刷が小さくなるので外す
-    var sc=root.querySelector('#scaler');
-    if(sc){ sc.style.transform='none'; sc.style.width='auto'; sc.style.height='auto'; }
-    diagAdd('写した中身：'+root.innerHTML.length+'文字 / 写真'+root.querySelectorAll('img').length+'枚');
-
-    var style=document.createElement('style');
-    style.id='printRootCSS';
-    style.setAttribute('media','print');   // 印刷のときだけ効く
-    style.textContent =
-        'body > *:not(#printRoot){display:none!important}'
-      + '#printRoot{position:static!important;left:auto!important;top:auto!important;'
-      + 'width:auto!important;display:block!important}'
-      + css;
-    document.head.appendChild(style);
-    document.body.appendChild(root);
-
-    var cleaned=false;
-    var cleanup=function(){ if(cleaned) return; cleaned=true; clearPrintRoot(); };
-    try{ window.addEventListener('afterprint',cleanup); }catch(e){}
-    setTimeout(cleanup,120000);   // afterprint が来ない端末向け
-
-    diagAdd('印刷を依頼する');
-    window.focus();
-    window.print();
-    diagAdd('依頼した');
-  }catch(e){
-    diagAdd('写しての印刷で失敗：'+((e&&e.message)||e));
-    showBanner('印刷を開始できませんでした：'+((e&&e.message)||e));
-    clearPrintRoot();
-  }
-}
-
-function clearPrintRoot(){
-  var r=document.getElementById('printRoot'); if(r&&r.parentNode) r.parentNode.removeChild(r);
-  var c=document.getElementById('printRootCSS'); if(c&&c.parentNode) c.parentNode.removeChild(c);
-}
 
 // ══════════════════════════════════════════
 // PWA: Service Worker登録（オフライン起動対応）
