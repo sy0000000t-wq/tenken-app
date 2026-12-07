@@ -391,12 +391,17 @@ function loadStorage(){
 // ══════════════════════════════════════════
 // アプリの更新（キャッシュ削除）※点検データ・物件データは消さない
 // ══════════════════════════════════════════
-var APP_VERSION='V1.0';
+var APP_VERSION='V1.1';
 
 // 更新履歴。新しいものを先頭に足す。
 // 画面（設定 → 更新履歴）に出すので、開発の言葉ではなく
 // 使う人から見て何が変わったかを書く。
 var CHANGELOG=[
+  {version:'V1.1', date:'2026-12-07', changes:[
+    'iPadで「PDF」を押しても報告書が出ないことがあったのを直しました（報告書はいつもアプリの中に表示します）',
+    '変台を登録していない物件でも報告書を作れるようにしました',
+    '報告書が作れなかったときに、黙って止まらず理由を知らせるようにしました'
+  ]},
   {version:'V1.0', date:'2026-09-12', changes:[
     'バージョン番号の付け方を V1.0 形式にしました',
     '報告書PDFのファイル名を「2026年9月_通常点検_物件名」にしました',
@@ -1620,7 +1625,8 @@ function saveStamp(){
 }
 // ファイル名に使えない文字を除く（/ : * ? " < > | ￥ など）
 function safeName(s){
-  return (s||'').replace(/[\\\/:*?"<>|￥]/g,'_').replace(/\s+/g,' ').trim();
+  if(s===null||s===undefined||s===false) s='';
+  return String(s).replace(/[\\\/:*?"<>|￥]/g,'_').replace(/\s+/g,' ').trim();
 }
 
 // ══════════════════════════════════════════
@@ -2904,7 +2910,12 @@ function mkSummary(){
   var el=document.getElementById('compSub'); if(el) el.textContent=msg;
 }
 function showScr(id){document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});document.getElementById(id).classList.add('active');}
-function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+// 文字列以外（数値など）が来ても落ちないように、必ず文字列にしてから置換する。
+// 報告書は項目が多く、1か所で落ちると報告書そのものが出なくなるため。
+function esc(s){
+  if(s===null||s===undefined||s===''||s===false) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
 
 // ══════════════════════════════════════════
 // PDF報告書生成
@@ -2919,8 +2930,18 @@ function fmtNum(v){
   return /^-?\d+(\.\d+)?$/.test(s)?parseFloat(s).toLocaleString():esc(s);
 }
 
+// 報告書づくりは項目数が多く、物件の登録内容に不足があると途中で止まる。
+// 黙って止まると「ボタンが反応しない」ように見えるので、ここで受けて理由を知らせる。
 function printReport(){
-  var site=sites.find(function(s){return s.id===curId;}); if(!site) return;
+  try{ printReportCore(); }
+  catch(e){
+    alert('報告書を作れませんでした。\n\n'+((e&&e.message)||e)
+      +'\n\n物件の登録内容（変台など）に不足があるかもしれません。設定から物件を編集して確かめてください。');
+  }
+}
+function printReportCore(){
+  var site=sites.find(function(s){return s.id===curId;});
+  if(!site){ alert('物件が選ばれていません。物件一覧から選び直してください。'); return; }
   // 画面が作り直されて空になっていたら下書きから復元（JSON保存直後などの保険）
   fillFromDraftIfEmpty();
   // PDF表示でページが破棄されても入力が消えないよう、先に下書きを保存
@@ -2961,6 +2982,13 @@ function printReport(){
   var inspTime=gv('inspTime')||'－';
   var weather=gv('weather'); var tempC=gv('tempC');
   var cap=calcCap(site);
+
+  // GR電源（基本情報の表に出す1行）。変台が未登録の物件や、GRを測定しない変台だけの物件でも
+  // 落ちないように、測定する変台の先頭を探してから読む。見つからなければ「－」。
+  var grDai=(site.dais||[]).filter(function(d){ return d.hasGR!==false; })[0]||null;
+  var grSummary = grDai
+    ? '前'+fmtNum(gv(grDai.id+'_gr_prev'))+'／今'+fmtNum(gv(grDai.id+'_gr_now'))+' mA'
+    : '－';
 
   // 基本情報行
   var dateStr=inspDate.replace(/-/g,'/');
@@ -3482,7 +3510,7 @@ function printReport(){
     +'<td class="label">現在電力</td><td class="val">'+(meterBad('currentKwRaw')?'計器不良':(!isNaN(parseFloat(gv('currentKwRaw')))?fmtDec(parseFloat(gv('currentKwRaw'))*mult)+' kW':'－'))+'</td>'
     +'<td class="label">最大電力</td><td class="val">'+(document.getElementById('maxKwCalc')?document.getElementById('maxKwCalc').textContent:'－')+'</td>'
     +'<td class="label">平均</td><td class="val">'+mAvg+'</td>'
-    +'<td class="label">GR電源</td><td class="val">前'+fmtNum(gv(site.dais[0].id+'_gr_prev'))+'／今'+fmtNum(gv(site.dais[0].id+'_gr_now'))+' mA</td>'
+    +'<td class="label">GR電源</td><td class="val">'+grSummary+'</td>'
     +'</tr></table>'
     // 変台テーブル群・受電設備目視（全量売電の場合は省略）
     +(zenryoPdf?'':daiTablesHTML
@@ -3516,12 +3544,24 @@ function printReport(){
     +'setTimeout(fit,300);setTimeout(fit,1200);})();<\/script>'
     +'</body></html>';
 
-  // ホーム画面アプリ（standalone）では新規タブを開くと戻れないので、同じ画面内に表示する
+  // ホーム画面アプリ（standalone）では新規タブを開くと戻れないので、同じ画面内に表示する。
+  // iPad・iPhoneは、Safariのタブでも新規タブに書き込めず真っ白のまま止まることがあるため
+  // （タブが裏で開いて何も起きないように見える）、iOS系はいつも同じ画面の中に表示する。
   var standalone = (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-  if(standalone){ showReportInline(reportHTML); return; }
-  var w=window.open('','_blank');
-  if(w){ w.document.write(reportHTML); w.document.close(); injectPhotos(w.document); }
-  else { showReportInline(reportHTML); }
+  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints>1);  // iPadOSは「Mac」と名乗ることがある
+  if(standalone||isIOS){ showReportInline(reportHTML); return; }
+  var w=null;
+  try{ w=window.open('','_blank'); }catch(e){ w=null; }
+  var wrote=false;
+  if(w){
+    try{
+      w.document.write(reportHTML); w.document.close(); injectPhotos(w.document);
+      wrote = !!(w.document.body && w.document.body.firstChild);
+    }catch(e){ wrote=false; }
+  }
+  // 別タブが開けない・書き込めない端末では、同じ画面の中に表示する
+  if(!wrote){ try{ if(w) w.close(); }catch(e){} showReportInline(reportHTML); }
 }
 
 // 報告書ページの<img data-ph="…">に写真データを流し込む
@@ -3562,6 +3602,10 @@ function showReportInline(html){
   var d=fr.contentWindow.document;
   d.open(); d.write(html); d.close();
   injectPhotos(d);
+  // 書き込めていなければ黙って真っ白になるので、気づけるように知らせる
+  if(!(d.body && d.body.firstChild)){
+    alert('プレビューを表示できませんでした。アプリを閉じて開き直してから、もう一度お試しください。');
+  }
 }
 function closeReport(){
   var ov=document.getElementById('reportOverlay'); if(ov) ov.style.display='none';
@@ -3569,7 +3613,7 @@ function closeReport(){
 }
 function printReportFrame(){
   var fr=document.getElementById('reportFrame');
-  if(!fr||!fr.contentWindow) return;
+  if(!fr||!fr.contentWindow){ alert('プレビューが見つかりません。「← 点検に戻る」で戻ってから、もう一度PDFを開いてください。'); return; }
   // 写真の読み込みが終わる前に印刷すると写真が抜けるため、全部そろってから印刷する
   var d=fr.contentWindow.document;
   var imgs=Array.prototype.slice.call(d.images||[]);
