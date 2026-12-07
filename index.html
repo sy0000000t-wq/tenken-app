@@ -226,6 +226,8 @@ textarea{resize:vertical;line-height:1.5}
       <div id="updNotice" style="margin-top:10px"></div>
       <button class="btn-pv" style="width:100%;padding:12px;margin-top:8px" onclick="showHelp()">📖 使い方</button>
       <button class="btn-pv" style="width:100%;padding:12px;margin-top:8px" onclick="showChangelog()">🧾 更新履歴</button>
+      <button class="btn-pv" style="width:100%;padding:12px;margin-top:8px" onclick="showPdfDiag()">🩺 PDFの記録を見る</button>
+      <pre id="pdfDiagBox" style="display:none;white-space:pre-wrap;word-break:break-all;font-size:11px;line-height:1.7;background:#f8fafc;border:1px solid var(--bd);border-radius:6px;padding:10px;margin-top:8px;max-height:240px;overflow:auto"></pre>
     </div></div>
     <div class="card"><div class="chdr">Googleドライブ同期　<span id="driveBadge" style="font-size:11px;font-weight:normal">この端末のみ</span></div><div class="cbdy">
       <div style="font-size:11px;color:var(--t3);margin-bottom:10px;line-height:1.6">
@@ -408,12 +410,17 @@ function deviceInfo(){
 // ══════════════════════════════════════════
 // アプリの更新（キャッシュ削除）※点検データ・物件データは消さない
 // ══════════════════════════════════════════
-var APP_VERSION='V1.3';
+var APP_VERSION='V1.4';
 
 // 更新履歴。新しいものを先頭に足す。
 // 画面（設定 → 更新履歴）に出すので、開発の言葉ではなく
 // 使う人から見て何が変わったかを書く。
 var CHANGELOG=[
+  {version:'V1.4', date:'2026-12-07', changes:[
+    'PDFがうまく出ないとき、何が起きたかを設定画面で読めるようにしました（🩺 PDFの記録を見る）',
+    'プレビューが画面に出せないとき、大きさを直接指定して出し直すようにしました',
+    'お知らせを画面の帯で出すようにしました（ポップアップが出ない設定の端末でも読めます）'
+  ]},
   {version:'V1.3', date:'2026-12-07', changes:[
     '古いiPadでも報告書のプレビューが出るようにしました',
     '設定に「この端末」の表示を足しました（不具合の相談用）'
@@ -2955,14 +2962,71 @@ function fmtNum(v){
   return /^-?\d+(\.\d+)?$/.test(s)?parseFloat(s).toLocaleString():esc(s);
 }
 
+// ── PDFの動作記録 ─────────────────────────────
+// iPadのように画面にも何も出ない端末があるため、PDFボタンを押すたびに
+// 「どこまで進んだか」を端末に書き残す。設定画面でそのまま読める。
+// alert が出ない設定の端末でも読めるよう、保存は localStorage に行う。
+var PDF_DIAG=[];
+function diagReset(){ PDF_DIAG=[]; }
+function diagAdd(line){
+  PDF_DIAG.push(line);
+  try{ LS.set('pdfDiagLog', PDF_DIAG.join('\n')); }catch(e){}
+}
+// 画面に出す帯。alert が封じられている端末でも見えるよう、素のDOMと
+// 古くからあるCSSだけで作る（flex も inset も使わない）。
+function showBanner(msg){
+  try{
+    var b=document.getElementById('pdfBanner');
+    if(!b){
+      b=document.createElement('div'); b.id='pdfBanner'; b.className='no-print';
+      b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#7f1d1d;'
+        +'color:#fff;padding:12px 14px;font-size:13px;line-height:1.7;box-shadow:0 2px 8px rgba(0,0,0,.4)';
+      b.onclick=function(){ b.parentNode&&b.parentNode.removeChild(b); };
+      document.body.appendChild(b);
+    }
+    b.textContent=msg+'（タップで閉じます）';
+  }catch(e){}
+}
+
 // 報告書づくりは項目数が多く、物件の登録内容に不足があると途中で止まる。
-// 黙って止まると「ボタンが反応しない」ように見えるので、ここで受けて理由を知らせる。
+// 黙って止まると「ボタンが反応しない」ように見えるので、どこで止まったかを残す。
 function printReport(){
-  try{ printReportCore(); }
-  catch(e){
-    alert('報告書を作れませんでした。\n\n'+((e&&e.message)||e)
-      +'\n\n物件の登録内容（変台など）に不足があるかもしれません。設定から物件を編集して確かめてください。');
+  diagReset();
+  diagAdd('PDFボタン '+new Date().toLocaleString());
+  try{ diagAdd('版 '+APP_VERSION+'／'+deviceInfo()); }catch(e){ diagAdd('版 '+APP_VERSION); }
+  try{
+    printReportCore();
+    diagAdd('報告書の組み立て：完了');
+    var ov=document.getElementById('reportOverlay');
+    if(!ov){
+      diagAdd('プレビュー枠：作られていない（別タブに出した可能性）');
+      return;
+    }
+    var r=ov.getBoundingClientRect();
+    var disp=''; try{ disp=getComputedStyle(ov).display; }catch(e){}
+    diagAdd('プレビュー枠：幅'+Math.round(r.width)+' 高さ'+Math.round(r.height)+' 表示='+disp);
+    var fr=document.getElementById('reportFrame'); var len=0;
+    try{ len=fr.contentWindow.document.body.innerHTML.length; }catch(e){ diagAdd('枠の中が読めない：'+e.message); }
+    diagAdd('報告書の中身：'+len+'文字');
+    diagAdd('画面の大きさ：幅'+window.innerWidth+' 高さ'+window.innerHeight);
+    if(r.width<50||r.height<50){
+      diagAdd('→ 枠が画面に出ていない');
+      showBanner('報告書は作れましたが、画面に出せませんでした。設定の「PDFの記録を見る」をご覧ください。');
+    }
   }
+  catch(e){
+    diagAdd('エラー：'+((e&&e.message)||e));
+    try{ diagAdd('場所：'+String(e.stack||'').split('\n')[1]); }catch(e2){}
+    showBanner('報告書を作れませんでした：'+((e&&e.message)||e));
+  }
+}
+
+// 設定画面で記録を読む
+function showPdfDiag(){
+  var box=document.getElementById('pdfDiagBox'); if(!box) return;
+  var txt=LS.get('pdfDiagLog')||'';
+  box.style.display='block';
+  box.textContent = txt || 'まだ記録がありません。点検画面で「PDF」を押してから、もう一度ここを開いてください。';
 }
 function printReportCore(){
   var site=sites.find(function(s){return s.id===curId;});
@@ -3617,6 +3681,9 @@ function showReportInline(html){
     document.body.appendChild(ov);
   }
   ov.style.display='flex';
+  // 大きさはCSS任せにせず、画面の実寸をそのまま入れる。
+  // inset や flex が効かない端末では、指定しないと高さゼロのまま見えなくなるため。
+  fitReportOverlay();
   // iOSの印刷は内側の枠ではなくページ全体の名前を使う。
   // 印刷直前だと読まれるタイミングに間に合わないため、プレビューを開いた時点で差し替える。
   if(lastPdfFileTitle){
@@ -3629,9 +3696,29 @@ function showReportInline(html){
   injectPhotos(d);
   // 書き込めていなければ黙って真っ白になるので、気づけるように知らせる
   if(!(d.body && d.body.firstChild)){
-    alert('プレビューを表示できませんでした。アプリを閉じて開き直してから、もう一度お試しください。');
+    diagAdd('→ プレビューの中身を書き込めなかった');
+    showBanner('プレビューを表示できませんでした。アプリを閉じて開き直してから、もう一度お試しください。');
   }
 }
+// プレビューの大きさを画面の実寸に合わせる（回転・キーボード表示でも呼ぶ）
+function fitReportOverlay(){
+  var ov=document.getElementById('reportOverlay');
+  if(!ov||ov.style.display==='none') return;
+  var W=window.innerWidth||document.documentElement.clientWidth;
+  var H=window.innerHeight||document.documentElement.clientHeight;
+  if(!W||!H) return;
+  ov.style.top='0'; ov.style.left='0';
+  ov.style.width=W+'px'; ov.style.height=H+'px';
+  ov.style.flexDirection='column';   // 縦並びが外れると見出しが画面を占領してしまう
+  var hd=ov.firstElementChild;
+  var hdH=(hd&&hd.offsetHeight)||48;
+  if(hdH<20||hdH>200) hdH=48;        // 測れないときは決め打ちにする
+  var fr=document.getElementById('reportFrame');
+  if(fr){ fr.style.width=W+'px'; fr.style.height=(H-hdH)+'px'; }
+}
+window.addEventListener('resize',fitReportOverlay);
+window.addEventListener('orientationchange',function(){ setTimeout(fitReportOverlay,300); });
+
 function closeReport(){
   var ov=document.getElementById('reportOverlay'); if(ov) ov.style.display='none';
   if(basePageTitle){ document.title=basePageTitle; basePageTitle=''; }
