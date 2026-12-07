@@ -1,11 +1,11 @@
 // 電気工作物点検アプリ Service Worker
 // 方針: ネットワーク優先（オンライン時は常に最新を取得）、
 //       取得成功時にキャッシュ更新、オフライン時はキャッシュから返す。
-var CACHE = 'tenken-v12';
+var CACHE = 'tenken-v13';
 
 self.addEventListener('install', function(e){
   e.waitUntil(
-    caches.open(CACHE).then(function(c){ return c.addAll(['./', './index.html', './manifest.json', './icon.svg']); })
+    caches.open(CACHE).then(function(c){ return c.addAll(['./', './index.html', './manifest.json', './icon.svg', './html2canvas.min.js']); })
   );
   self.skipWaiting();
 });

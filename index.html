@@ -410,12 +410,17 @@ function deviceInfo(){
 // ══════════════════════════════════════════
 // アプリの更新（キャッシュ削除）※点検データ・物件データは消さない
 // ══════════════════════════════════════════
-var APP_VERSION='V1.6';
+var APP_VERSION='V1.7';
 
 // 更新履歴。新しいものを先頭に足す。
 // 画面（設定 → 更新履歴）に出すので、開発の言葉ではなく
 // 使う人から見て何が変わったかを書く。
 var CHANGELOG=[
+  {version:'V1.7', date:'2026-12-08', changes:[
+    'アプリ自身でPDFを作る「📄 PDFを保存」を足しました（iPadの印刷画面を通りません）',
+    'PDFにURLや日付が勝手に入らなくなりました',
+    'プレビューの操作ボタンを上の帯にまとめました（同じ名前のボタンが2つあったのをやめました）'
+  ]},
   {version:'V1.6', date:'2026-12-08', changes:[
     'プレビューの中にある青い「印刷 / PDF保存」を押しても、iPadで何も起きなかったのを直しました',
     '上下どちらのボタンを押しても同じように印刷できます'
@@ -2982,18 +2987,23 @@ function diagAdd(line){
 }
 // 画面に出す帯。alert が封じられている端末でも見えるよう、素のDOMと
 // 古くからあるCSSだけで作る（flex も inset も使わない）。
-function showBanner(msg){
+function showBanner(msg,working){
   try{
     var b=document.getElementById('pdfBanner');
     if(!b){
       b=document.createElement('div'); b.id='pdfBanner'; b.className='no-print';
-      b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#7f1d1d;'
-        +'color:#fff;padding:12px 14px;font-size:13px;line-height:1.7;box-shadow:0 2px 8px rgba(0,0,0,.4)';
       b.onclick=function(){ b.parentNode&&b.parentNode.removeChild(b); };
       document.body.appendChild(b);
     }
-    b.textContent=msg+'（タップで閉じます）';
+    // 作業中のお知らせは青。タップで消えると困るので案内を出さない
+    b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:'
+      +(working?'#1e3a5f':'#7f1d1d')
+      +';color:#fff;padding:12px 14px;font-size:13px;line-height:1.7;box-shadow:0 2px 8px rgba(0,0,0,.4)';
+    b.textContent=working?msg:(msg+'（タップで閉じます）');
   }catch(e){}
+}
+function hideBanner(){
+  try{ var b=document.getElementById('pdfBanner'); if(b&&b.parentNode) b.parentNode.removeChild(b); }catch(e){}
 }
 
 // 報告書づくりは項目数が多く、物件の登録内容に不足があると途中で止まる。
@@ -3685,9 +3695,10 @@ function showReportInline(html){
     ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;inset:0;z-index:9999;background:#e8eaed;display:flex;flex-direction:column';
     ov.innerHTML='<div class="no-print" style="background:var(--hd);color:#fff;padding:10px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-shrink:0">'
       +'<button class="tbtn bk" onclick="closeReport()">← 点検に戻る</button>'
-      +'<div style="font-size:13px;font-weight:700">報告書プレビュー</div>'
-      +'<button class="tbtn pdf" onclick="printReportFrame()">印刷 / PDF保存</button>'
-      +'</div>'
+      +'<div style="display:flex;gap:8px">'
+      +'<button class="tbtn bk" onclick="printReportFrame()">🖨 印刷</button>'
+      +'<button class="tbtn pdf" onclick="savePdfFile()">📄 PDFを保存</button>'
+      +'</div></div>'
       +'<iframe id="reportFrame" style="flex:1;width:100%;border:none;background:#e8eaed"></iframe>';
     document.body.appendChild(ov);
   }
@@ -3705,6 +3716,8 @@ function showReportInline(html){
   var d=fr.contentWindow.document;
   d.open(); d.write(html); d.close();
   injectPhotos(d);
+  // 操作は上の帯にまとめる。同じ文言のボタンが2か所にあると取り違えるため
+  var ib=d.querySelector('.print-btn'); if(ib&&ib.parentNode) ib.parentNode.removeChild(ib);
   // 書き込めていなければ黙って真っ白になるので、気づけるように知らせる
   if(!(d.body && d.body.firstChild)){
     diagAdd('→ プレビューの中身を書き込めなかった');
@@ -3740,6 +3753,203 @@ function isIPadDevice(){
   var ua=navigator.userAgent||'';
   if(/iPhone|iPod/.test(ua)) return false;
   return /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints>1);
+}
+
+// ========== アプリ自身でPDFを作る ==========
+// iOSのホーム画面アプリでは、端末によって印刷画面が出ない（window.print()が返ってこない）。
+// そこで報告書をA4のページに割り直し、1ページずつ絵にしてPDFを組み立てる。
+// ブラウザの印刷機能を通らないので、URL・日付が勝手に入ることもない。
+var PDF_W=794, PDF_H=1123;      // A4縦を96dpiで表した大きさ（px）
+var PDF_PADV=34, PDF_PADH=30;   // 用紙の余白（上下9mm／左右8mm 相当）
+
+// 描画ライブラリ（html2canvas）はPDFを作るときだけ読み込む
+function loadH2C(win){
+  return new Promise(function(res,rej){
+    if(win.html2canvas){ res(); return; }
+    var d=win.document;
+    var s=d.createElement('script');
+    s.src='html2canvas.min.js';
+    s.onload=function(){ win.html2canvas?res():rej(new Error('描画の部品を読み込めません')); };
+    s.onerror=function(){ rej(new Error('描画の部品を読み込めません（通信を確認してください）')); };
+    (d.head||d.body).appendChild(s);
+  });
+}
+
+// 報告書をA4のページに割り直して、画面外に並べる
+function paginateForPdf(d){
+  var CH=PDF_H-PDF_PADV*2;      // 1ページに入る高さ
+  var src=d.querySelector('.page');
+  if(!src) return null;
+  var old=d.getElementById('pdfPages');
+  if(old&&old.parentNode) old.parentNode.removeChild(old);
+  var host=d.createElement('div');
+  host.id='pdfPages';
+  host.style.cssText='position:absolute;left:-20000px;top:0;width:'+PDF_W+'px';
+  d.body.appendChild(host);
+  var mk=function(){
+    var p=d.createElement('div');
+    p.className='page';
+    p.style.cssText='box-sizing:border-box;width:'+PDF_W+'px;height:'+PDF_H+'px;'
+      +'padding:'+PDF_PADV+'px '+PDF_PADH+'px;margin:0;background:#fff;box-shadow:none;'
+      +'overflow:hidden;max-width:none;min-height:0';
+    var inner=d.createElement('div');
+    p.appendChild(inner); host.appendChild(p);
+    return inner;
+  };
+  var brkOf=function(el){ return (el.getAttribute('style')||'').indexOf('page-break-before')>=0; };
+  // 写真のまとまりは、もともとページ単位に区切ってあるので展開して並べる
+  var blocks=[];
+  Array.prototype.forEach.call(src.children,function(el){
+    var cls=el.className||'';
+    if(cls.indexOf('photo-sec')>=0){
+      var secBrk=brkOf(el);
+      Array.prototype.forEach.call(el.children,function(c,i){
+        blocks.push({el:c, brk:(i===0?secBrk:brkOf(c))});
+      });
+    } else blocks.push({el:el, brk:brkOf(el)});
+  });
+  var inner=mk();
+  blocks.forEach(function(b){
+    var clone=b.el.cloneNode(true);
+    if(b.brk && inner.children.length) inner=mk();
+    inner.appendChild(clone);
+    if(inner.scrollHeight>CH+1 && inner.children.length>1){
+      inner.removeChild(clone);
+      // 見出しだけpage下に取り残さない。直前が見出しなら一緒に次のページへ送る
+      var prev=inner.lastElementChild;
+      var withTitle = !!(prev && (prev.className||'').indexOf('sec-title')>=0 && inner.children.length>1);
+      if(withTitle) inner.removeChild(prev);
+      inner=mk();
+      if(withTitle) inner.appendChild(prev);
+      inner.appendChild(clone);
+    }
+  });
+  return host;
+}
+
+// 並べたページを1枚ずつ絵にする
+function renderPdfPages(win,host,scale){
+  var els=host.querySelectorAll('.page');
+  var out=[];
+  var step=function(i){
+    if(i>=els.length) return Promise.resolve(out);
+    showBanner('PDFを作っています… '+(i+1)+'/'+els.length+'ページ',true);
+    return win.html2canvas(els[i],{scale:scale,backgroundColor:'#ffffff',logging:false,
+        useCORS:true,width:PDF_W,height:PDF_H,windowWidth:PDF_W})
+      .then(function(c){
+        var u=c.toDataURL('image/jpeg',0.92);
+        out.push({bytes:dataURLToBytes(u), w:c.width, h:c.height});
+        c.width=1; c.height=1;   // 使い終わった絵はすぐ捨てる（iPadの容量対策）
+        return step(i+1);
+      });
+  };
+  return step(0);
+}
+
+function dataURLToBytes(u){
+  var b=atob(u.slice(u.indexOf(',')+1));
+  var a=new Uint8Array(b.length);
+  for(var i=0;i<b.length;i++) a[i]=b.charCodeAt(i);
+  return a;
+}
+// PDFの文字列（日本語を含むのでUTF-16BEの16進で書く）
+function pdfText(s){
+  var out='FEFF';
+  for(var i=0;i<s.length;i++) out+=('000'+s.charCodeAt(i).toString(16)).slice(-4);
+  return '<'+out.toUpperCase()+'>';
+}
+// JPEGのページを並べてPDFファイルを組み立てる（1枚＝1ページ、A4縦いっぱい）
+function buildPdfBlob(pages,title){
+  var PW=595.28, PH=841.89;    // A4縦（ポイント）
+  var chunks=[], len=0, off=[];
+  var push=function(x){
+    if(typeof x==='string'){
+      var a=new Uint8Array(x.length);
+      for(var i=0;i<x.length;i++) a[i]=x.charCodeAt(i)&255;
+      x=a;
+    }
+    chunks.push(x); len+=x.length;
+  };
+  var obj=function(n,body,stream){
+    off[n]=len;
+    push(n+' 0 obj\n'+body+'\n');
+    if(stream){ push('stream\n'); push(stream); push('\nendstream\n'); }
+    push('endobj\n');
+  };
+  push('%PDF-1.4\n%âãÏÓ\n');
+  var kids=[];
+  pages.forEach(function(p,i){ kids.push((3+i*3)+' 0 R'); });
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+pages.length+' >>');
+  pages.forEach(function(p,i){
+    var pn=3+i*3, cn=pn+1, im=pn+2;
+    obj(pn,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW.toFixed(2)+' '+PH.toFixed(2)+']'
+      +' /Resources << /XObject << /Im0 '+im+' 0 R >> >> /Contents '+cn+' 0 R >>');
+    var cs='q '+PW.toFixed(2)+' 0 0 '+PH.toFixed(2)+' 0 0 cm /Im0 Do Q';
+    obj(cn,'<< /Length '+cs.length+' >>',cs);
+    obj(im,'<< /Type /XObject /Subtype /Image /Width '+p.w+' /Height '+p.h
+      +' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+p.bytes.length+' >>',p.bytes);
+  });
+  var info=3+pages.length*3;
+  obj(info,'<< /Title '+pdfText(title||'')+' /Producer (tenken-app) >>');
+  var xref=len;
+  var s='xref\n0 '+(info+1)+'\n0000000000 65535 f \n';
+  for(var i=1;i<=info;i++) s+=('0000000000'+(off[i]||0)).slice(-10)+' 00000 n \n';
+  s+='trailer\n<< /Size '+(info+1)+' /Root 1 0 R /Info '+info+' 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+  push(s);
+  return new Blob(chunks,{type:'application/pdf'});
+}
+// iPad/iPhoneは共有シート、PCはダウンロード
+function shareOrDownload(blob,fname){
+  try{
+    if(navigator.canShare&&window.File){
+      var file=new File([blob],fname,{type:blob.type||'application/octet-stream'});
+      if(navigator.canShare({files:[file]})){
+        navigator.share({files:[file],title:fname}).catch(function(){ downloadBlob(blob,fname); });
+        return;
+      }
+    }
+  }catch(e){}
+  downloadBlob(blob,fname);
+}
+
+// プレビューの「📄 PDFを保存」
+function savePdfFile(){
+  diagAdd('--- PDF保存 '+new Date().toLocaleTimeString()+' ---');
+  var fr=document.getElementById('reportFrame');
+  var win=fr&&fr.contentWindow;
+  if(!win||!win.document||!win.document.querySelector('.page')){
+    diagAdd('プレビューが見つからない');
+    showBanner('プレビューが見つかりません。「← 点検に戻る」で戻ってから、もう一度PDFを開いてください。');
+    return;
+  }
+  var d=win.document;
+  var title=lastPdfFileTitle||'点検報告書';
+  var clean=function(){
+    var h=d.getElementById('pdfPages');
+    if(h&&h.parentNode) h.parentNode.removeChild(h);
+  };
+  showBanner('PDFを作っています…',true);
+  loadH2C(win).then(function(){
+    var host=paginateForPdf(d);
+    if(!host) throw new Error('報告書を組み直せませんでした');
+    diagAdd('ページ数：'+host.children.length);
+    var scale=host.children.length>4?2:3;   // ページが多いときは粗さを落として容量を抑える
+    return renderPdfPages(win,host,scale).catch(function(e){
+      diagAdd('細かい絵で失敗：'+((e&&e.message)||e)+' → 粗くして作り直す');
+      return renderPdfPages(win,host,1.5);
+    });
+  }).then(function(pages){
+    var blob=buildPdfBlob(pages,title);
+    diagAdd('PDFの大きさ：'+Math.round(blob.size/1024)+'KB');
+    clean(); hideBanner();
+    shareOrDownload(blob,title+'.pdf');
+    diagAdd('PDFを渡した');
+  })['catch'](function(e){
+    clean();
+    diagAdd('PDF作成で失敗：'+((e&&e.message)||e));
+    showBanner('PDFを作れませんでした：'+((e&&e.message)||e));
+  });
 }
 
 function printReportFrame(from){
@@ -3789,6 +3999,7 @@ function printViaTopDocument(d){
     root.style.cssText='position:absolute;left:-10000px;top:0;width:794px';
     Array.prototype.forEach.call(d.body.children,function(ch){
       if(ch.tagName==='SCRIPT') return;
+      if(ch.id==='pdfPages') return;   // PDF作成用に組み直したページは紙に出さない
       root.appendChild(document.importNode(ch,true));
     });
     Array.prototype.forEach.call(root.querySelectorAll('script'),function(x){ x.parentNode.removeChild(x); });
