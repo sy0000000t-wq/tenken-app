@@ -410,12 +410,16 @@ function deviceInfo(){
 // ══════════════════════════════════════════
 // アプリの更新（キャッシュ削除）※点検データ・物件データは消さない
 // ══════════════════════════════════════════
-var APP_VERSION='V1.5';
+var APP_VERSION='V1.6';
 
 // 更新履歴。新しいものを先頭に足す。
 // 画面（設定 → 更新履歴）に出すので、開発の言葉ではなく
 // 使う人から見て何が変わったかを書く。
 var CHANGELOG=[
+  {version:'V1.6', date:'2026-12-08', changes:[
+    'プレビューの中にある青い「印刷 / PDF保存」を押しても、iPadで何も起きなかったのを直しました',
+    '上下どちらのボタンを押しても同じように印刷できます'
+  ]},
   {version:'V1.5', date:'2026-12-08', changes:[
     'iPadで「印刷 / PDF保存」を押しても何も起きなかったのを直しました',
     'iPadでは報告書をページ全体として印刷します（iPadは枠の中だけを印刷できないため）'
@@ -3624,7 +3628,11 @@ function printReportCore(){
     +'</div></div>'
     // 画面が狭いときは用紙全体が見えるように自動で縮小（印刷には影響しない）
     // 写真がそろう前に印刷すると写真が抜けるため、読み込み完了を待ってから印刷する
-    +'<script>function doPrint(){var im=[].slice.call(document.images).filter(function(i){return !i.complete||!i.naturalWidth;});'
+    // プレビュー（iframe）の中から押されたときは、外側のページに印刷を任せる。
+    // iPadは枠の中からの window.print() を無視するため、ここで分岐しないと何も起きない。
+    +'<script>function doPrint(){'
+    +'try{if(window.parent&&window.parent!==window&&window.parent.printReportFrame){window.parent.printReportFrame("報告書の中のボタン");return;}}catch(e){}'
+    +'var im=[].slice.call(document.images).filter(function(i){return !i.complete||!i.naturalWidth;});'
     +'if(!im.length){window.print();return;}var n=im.length,done=false;'
     +'var go=function(){if(!done){done=true;setTimeout(function(){window.print();},150);}};'
     +'im.forEach(function(i){var f=function(){if(--n<=0)go();};i.addEventListener("load",f);i.addEventListener("error",f);});'
@@ -3734,8 +3742,8 @@ function isIPadDevice(){
   return /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints>1);
 }
 
-function printReportFrame(){
-  diagAdd('--- 印刷ボタン '+new Date().toLocaleTimeString()+' ---');
+function printReportFrame(from){
+  diagAdd('--- 印刷ボタン '+new Date().toLocaleTimeString()+(from?'（'+from+'）':'（上のボタン）')+' ---');
   var fr=document.getElementById('reportFrame');
   if(!fr||!fr.contentWindow){
     diagAdd('プレビューの枠が見つからない');
